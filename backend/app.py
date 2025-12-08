@@ -245,31 +245,30 @@ def inject_banner_into_html(
     url: str,
     original_html: str,
     summary: str,
-    up_votes: int,
-    down_votes: int,
 ) -> str:
     """
     Add the AI summary banner + JS config to the top of <body>.
-    Tufts-themed, with optional logo.
+    Desktop-first, read-only summary + fact-check panel.
     """
     # JSON-safe data for embedding
     summary_json = json.dumps(summary)
-    url_json = json.dumps(url)
 
-    # Tufts blue-ish colors
+    # Tufts color palette
     tufts_blue = "#2e6db4"
     tufts_light = "#f2f7ff"
 
     banner_html = f"""
 <div id="cs112-ai-summary-panel"
      style="border-bottom:1px solid #d0d7e2;
-            padding:16px 20px;
+            padding:16px 24px;
             background:{tufts_light};
             font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+
+  <!-- Header -->
   <div style="display:flex;align-items:center;gap:12px;">
     <img src="http://127.0.0.1:5007/static/tufts_logo.png"
          alt="Tufts"
-         style="height:32px;object-fit:contain;display:block;"
+         style="height:32px;display:block;"
          onerror="this.style.display='none';">
     <div>
       <div style="font-size:14px;
@@ -280,46 +279,62 @@ def inject_banner_into_html(
         CS112 • AI Summary & Fact-Check
       </div>
       <div style="font-size:12px;color:#4b4f57;">
-        This assistant summarizes the page and comments on reliability. Review
-        before trusting.
+        This assistant summarizes the page and highlights reliability considerations.
       </div>
     </div>
   </div>
 
-  <div id="cs112-summary-card"
-       style="margin-top:12px;padding:12px 14px;
-              border-radius:10px;
-              background:white;
-              box-shadow:0 4px 12px rgba(0,0,0,0.05);">
-    <div id="cs112-summary-text"
-         style="font-size:14px;color:#222;"></div>
-    <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
-      <button id="cs112-thumb-up"
-              style="border:none;border-radius:999px;padding:6px 10px;
-                     font-size:14px;cursor:pointer;
-                     background:{tufts_blue};color:white;">
-        👍 Helpful
-      </button>
-      <button id="cs112-thumb-down"
-              style="border:none;border-radius:999px;padding:6px 10px;
-                     font-size:14px;cursor:pointer;
-                     background:#e0e4ec;color:#333;">
-        👎 Off / misleading
-      </button>
-      <span id="cs112-vote-status"
-            style="font-size:12px;color:#555;margin-left:4px;">
-      </span>
+  <!-- Two-column summary panels -->
+  <div style="margin-top:14px;
+              display:grid;
+              grid-template-columns:1fr 1fr;
+              gap:14px;">
+
+    <div class="cs112-box">
+      <div class="cs112-box-header">📝 Summary</div>
+      <div id="cs112-summary-text" class="cs112-box-content"></div>
     </div>
+
+    <div class="cs112-box">
+      <div class="cs112-box-header">🔎 Fact-check & Reliability</div>
+      <div id="cs112-factcheck-text" class="cs112-box-content"></div>
+    </div>
+
   </div>
 </div>
 
+<style>
+.cs112-box {{
+  background:white;
+  border-radius:12px;
+  padding:14px 16px;
+  box-shadow:0 4px 14px rgba(0,0,0,0.05);
+}}
+.cs112-box-header {{
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  color:{tufts_blue};
+  margin-bottom:8px;
+}}
+.cs112-box-content {{
+  font-size:14px;
+  line-height:1.5;
+  color:#222;
+}}
+.cs112-box-content ul {{
+  margin:0;
+  padding-left:18px;
+}}
+.cs112-box-content li {{
+  margin-bottom:6px;
+}}
+</style>
+
 <script>
-  window.CS112_BACKEND_BASE = "http://127.0.0.1:5007";
   window.CS112_SUMMARY_DATA = {{
-    url: {url_json},
-    summary: {summary_json},
-    up_votes: {up_votes},
-    down_votes: {down_votes}
+    summary: {summary_json}
   }};
 </script>
 <script src="http://127.0.0.1:5007/static/gui.js"></script>
@@ -328,16 +343,15 @@ def inject_banner_into_html(
     lower = original_html.lower()
     body_index = lower.find("<body")
     if body_index == -1:
-        # no <body> tag, just prepend
         return banner_html + original_html
 
-    # Find the end of the opening <body> tag
     body_tag_end = lower.find(">", body_index)
     if body_tag_end == -1:
         return banner_html + original_html
 
     insert_pos = body_tag_end + 1
     return original_html[:insert_pos] + banner_html + original_html[insert_pos:]
+
 
 
 def inject_base_href(html: str, url: str) -> str:
@@ -495,8 +509,6 @@ def snapshot_from_url_route():
         url,
         original_html,
         summary,
-        meta["up_votes"],
-        meta["down_votes"],
     )
 
     return injected_html

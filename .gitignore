@@ -1,0 +1,6 @@
+venv/
+backend/.env
+__pycache__/
+*.pyc
+backend/LLMProxy/py/llmproxy.egg-info/
+backend/LLMProxy/py/llmproxy/__pycache__/

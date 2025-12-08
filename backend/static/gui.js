@@ -1,73 +1,50 @@
 (function () {
   window.addEventListener("DOMContentLoaded", function () {
     const data = window.CS112_SUMMARY_DATA || null;
-    const backendBase = window.CS112_BACKEND_BASE || "http://127.0.0.1:5007";
-
-    if (!data) {
-      return;
-    }
+    if (!data || !data.summary) return;
 
     const summaryEl = document.getElementById("cs112-summary-text");
-    const statusEl = document.getElementById("cs112-vote-status");
-    const upBtn = document.getElementById("cs112-thumb-up");
-    const downBtn = document.getElementById("cs112-thumb-down");
+    const factEl = document.getElementById("cs112-factcheck-text");
 
-    // Render summary text (LLM already returns markdown-ish bullet points)
-    if (summaryEl) {
-      summaryEl.textContent = data.summary;
-    }
+    if (!summaryEl || !factEl) return;
 
-    function updateScoreText(up, down, extra) {
-      if (!statusEl) return;
-      let msg = `Score: 👍 ${up} | 👎 ${down}`;
-      if (extra) {
-        msg += ` • ${extra}`;
-      }
-      statusEl.textContent = msg;
-    }
+    function parseLLMSummary(markdown) {
+      let summaryItems = [];
+      let factItems = [];
+      let mode = null;
 
-    if (statusEl) {
-      updateScoreText(data.up_votes || 0, data.down_votes || 0, "initial");
-    }
+      markdown.split("\n").forEach(line => {
+        const l = line.trim();
 
-    function sendVote(vote) {
-      if (!statusEl) return;
-      statusEl.textContent = "Sending feedback…";
-
-      fetch(`${backendBase}/feedback`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ url: data.url, vote }),
-      })
-        .then((r) => r.json())
-        .then((j) => {
-          if (j.error) {
-            statusEl.textContent = "Feedback error: " + j.error;
-            return;
-          }
-          updateScoreText(
-            j.up_votes || 0,
-            j.down_votes || 0,
-            vote === "up" ? "marked helpful" : "marked off/misleading"
-          );
-        })
-        .catch(() => {
-          // This should now only happen if the backend is truly not running
-          statusEl.textContent = "Feedback unavailable (backend not running?).";
-        });
-    }
-
-    if (upBtn) {
-      upBtn.addEventListener("click", function () {
-        sendVote("up");
+        if (l.startsWith("### Summary")) {
+          mode = "summary";
+          return;
+        }
+        if (l.startsWith("### Fact-check")) {
+          mode = "fact";
+          return;
+        }
+        if (l.startsWith("- ")) {
+          if (mode === "summary") summaryItems.push(l.slice(2));
+          if (mode === "fact") factItems.push(l.slice(2));
+        }
       });
+
+      return { summaryItems, factItems };
     }
-    if (downBtn) {
-      downBtn.addEventListener("click", function () {
-        sendVote("down");
-      });
+
+    function renderList(items) {
+      if (!items.length) return "<em>No information available.</em>";
+      return (
+        "<ul>" +
+        items.map(i => `<li>${i}</li>`).join("") +
+        "</ul>"
+      );
     }
+
+    const parsed = parseLLMSummary(data.summary);
+
+    summaryEl.innerHTML = renderList(parsed.summaryItems);
+    factEl.innerHTML = renderList(parsed.factItems);
   });
 })();
